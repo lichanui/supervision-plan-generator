@@ -1,0 +1,23 @@
+# Render Blueprint — 公共工程監造計畫書生成系統後端（FastAPI + LibreOffice + Graphviz）
+# 使用方式：推送本專案至 GitHub 後，於 Render Dashboard 點選 New -> Blueprint 匯入本 Repo 即可一鍵部署。
+
+services:
+  - type: web
+    name: supervision-plan-generator-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////app/data/supervision_plan.db
+      - key: PLAN_EXPORT_DIR
+        value: /app/exports
+      # 選填：若要啟用 M4 受約束 AI 潤飾與特殊工項草擬，於 Render Dashboard 填入其一即可
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
