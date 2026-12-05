@@ -56,7 +56,7 @@ async function ensureMode(): Promise<"live" | "offline"> {
     probePromise = (async () => {
       try {
         const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 1500);
+        const timer = window.setTimeout(() => controller.abort(), 15000);
         const resp = await fetch(HEALTH_URL, { signal: controller.signal });
         window.clearTimeout(timer);
         if (resp.ok) {
