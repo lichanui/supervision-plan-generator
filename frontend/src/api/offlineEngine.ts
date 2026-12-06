@@ -521,7 +521,7 @@ export function runQaOffline(
         chapter: "第7章 施工抽查標準",
         field_path: `construction_specs[${list[0].idx}]`,
         message: `隱蔽或重要工項「${wName}」未設定任何檢驗停留點（is_hold_point=true）。`,
-        suggestion: "請於步驟 3 至少勾選 1 筆檢驗停留點（＊）。",
+        suggestion: "請於步驟 4 至少勾選 1 筆檢驗停留點（＊）。",
       });
     }
   }
@@ -587,8 +587,8 @@ export function runQaOffline(
       severity: "error",
       chapter: "第7章 施工抽查標準",
       field_path: "construction_specs",
-      message: "第 1 章已有工項，但第 7 章抽查標準為空，請先回步驟 2 執行 PCCES 雙重比對。",
-      suggestion: "前往步驟 2 執行比對以自動展開標準。",
+      message: "第 1 章已有工項，但第 7 章抽查標準為空，請先回步驟 3 執行 PCCES 雙重比對。",
+      suggestion: "前往步驟 3 執行比對以自動展開標準。",
     });
   }
   if (rules.enable_chapter_6 && payload.mep_test_specs.length === 0) {
@@ -598,7 +598,7 @@ export function runQaOffline(
       chapter: "第6章 設備功能運轉",
       field_path: "mep_test_specs",
       message: "已啟用第 6 章機電運轉測試，但表 6.1 機電測試標準為空。",
-      suggestion: "請回步驟 2 執行工項比對展開機電測試標準，或關閉機電旗標。",
+      suggestion: "請回步驟 3 執行工項比對展開機電測試標準，或關閉機電旗標。",
     });
   }
 
@@ -634,7 +634,7 @@ export function draftConstructionOffline(role: UserRole): LlmDraftConstructionRe
     attempts: 1,
     specs: [],
     validation_errors: ["目前為 Netlify 純前端示範模式，尚未連接後端 FastAPI 與 LLM API 金鑰。"],
-    guidance_message: "請前往步驟 3 點選「手動新增抽查標準」，或連接後端容器以啟用受約束 AI 草擬。",
+    guidance_message: "請前往步驟 4 點選「手動新增抽查標準」，或連接後端容器以啟用受約束 AI 草擬。",
   };
 }
 
@@ -740,8 +740,39 @@ export function buildPrintableHtml(draft: PlanDraftRead): string {
   const rp = draft.snapshot_json.render_payload;
   const re = draft.snapshot_json.rule_evaluation;
   const ov: ProjectOverview | undefined = rp?.overview;
+  const cover = rp?.cover_config;
+  const approval = rp?.approval_sheet;
   const constSpecs = rp?.construction_specs || [];
   const matSpecs = rp?.material_specs || [];
+
+  const subDate = rp?.submission_date || new Date().toISOString().slice(0, 10);
+  const dateMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(subDate);
+  const rocYear = dateMatch ? Number(dateMatch[1]) - 1911 : new Date().getFullYear() - 1911;
+  const rocMonth = dateMatch ? Number(dateMatch[2]) : new Date().getMonth() + 1;
+  const rocDay = dateMatch ? Number(dateMatch[3]) : new Date().getDate();
+  const rocYearMonth = cover?.roc_date_text?.trim() || `中華民國${rocYear}年${rocMonth}月`;
+  const rocCompact =
+    approval?.submission_date_roc?.trim() ||
+    `${rocYear}${String(rocMonth).padStart(2, "0")}${String(rocDay).padStart(2, "0")}`;
+
+  const ownerLabel = cover?.owner_agency_label || "主辦機關";
+  const unitMode = cover?.unit_display_mode || "combined";
+  const unitLabel = cover?.design_supervision_label || "設計/監造單位";
+  const designUnit = ov?.design_unit || "";
+  const supervisionUnit = ov?.supervision_unit || "";
+  const combinedUnit =
+    designUnit.trim() === supervisionUnit.trim()
+      ? supervisionUnit
+      : `${designUnit} ／ ${supervisionUnit}`;
+  const unitLinesHtml =
+    unitMode === "separate"
+      ? `<div>設計單位：${designUnit}</div><div>監造單位：${supervisionUnit}</div>`
+      : `<div>${unitLabel}：${combinedUnit}</div>`;
+
+  const approvalAgency = approval?.approval_agency?.trim() || ov?.owner_agency || "";
+  const submissionCount = approval?.submission_count ?? draft.version_no;
+  const resubmitBox = approval?.review_result === "resubmit" ? "☑" : "□";
+  const approvedBox = approval?.review_result === "approved" ? "☑" : "□";
 
   const rows72 = constSpecs
     .map(
@@ -775,15 +806,53 @@ export function buildPrintableHtml(draft: PlanDraftRead): string {
 <html lang="zh-Hant"><head><meta charset="utf-8" />
 <title>${ov?.project_name || "監造計畫書"}（第 ${draft.version_no} 版）</title>
 <style>
-  body { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #111; margin: 24px; line-height: 1.5; }
+  @page { size: A4 portrait; margin: 2cm; }
+  body { font-family: "DFKai-SB", "BiauKai", "標楷體", "TW-Kai", "AR PL UKai TW", serif; color: #000; margin: 24px; line-height: 1.55; }
   h1, h2 { color: #143656; border-bottom: 2px solid #143656; padding-bottom: 4px; }
   table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 12px; }
   th, td { border: 1px solid #999; padding: 6px; vertical-align: top; }
   th { background: #143656; color: #fff; }
   .banner { background: #eef4fa; border: 1px solid #c9dcef; padding: 10px; font-size: 12px; margin-bottom: 16px; }
+  .page-break { page-break-after: always; }
+  .cover { min-height: 24cm; display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: 1cm 0; }
+  .cover-proj { font-size: 28pt; font-weight: 700; border: none; color: #000; }
+  .cover-title { font-size: 46pt; font-weight: 700; letter-spacing: 0.12em; }
+  .cover-meta { font-size: 16pt; line-height: 2; }
+  .cover-date { font-size: 18pt; letter-spacing: 0.15em; }
+  table.approval { border: 1.5pt solid #000; table-layout: fixed; }
+  table.approval td { border: 0.75pt solid #000; font-size: 11.5pt; color: #000; vertical-align: middle; }
+  .vert { writing-mode: vertical-rl; text-orientation: upright; text-align: center; letter-spacing: 0.12em; }
   @media print { .banner { display: none; } }
 </style></head><body>
-<div class="banner"><strong>Netlify 靜態離線匯出預覽：</strong>此檔可直接以瀏覽器「列印 → 另存 PDF」或由 Word 開啟；若需 LibreOffice 產生原生 .docx／.odt／.pdf 直橫分節檔與 300 DPI Graphviz 圖表，請連接 FastAPI Docker 後端。</div>
+<div class="banner"><strong>Netlify 離線匯出預覽（標楷體）：</strong>此檔可直接以瀏覽器「列印 → 另存 PDF」或由 Word 開啟；連接 FastAPI Docker 後端即可產生原生 .docx／.odt／.pdf 直橫分節檔與 300 DPI Graphviz 圖表。</div>
+<section class="cover page-break">
+  <h1 class="cover-proj">${ov?.project_name || ""}</h1>
+  <div>
+    <div class="cover-title">${cover?.document_title || "監造計畫"}</div>
+    ${cover?.subtitle?.trim() ? `<div style="font-size:16pt;font-weight:700;margin-top:12pt;">${cover.subtitle.trim()}</div>` : ""}
+  </div>
+  <div class="cover-meta">
+    <div>${ownerLabel}：${ov?.owner_agency || ""}</div>
+    ${unitLinesHtml}
+  </div>
+  <div class="cover-date">${rocYearMonth}</div>
+</section>
+<section class="page-break">
+  <h2 style="text-align:center;border:none;color:#000;font-size:16pt;">${approval?.sheet_title || "監造計畫送審核章表"}</h2>
+  <p style="font-size:12pt;">工程名稱：${ov?.project_name || ""}</p>
+  <table class="approval">
+    <colgroup><col style="width:8%" /><col style="width:9%" /><col style="width:60%" /><col style="width:23%" /></colgroup>
+    <tbody>
+      <tr style="height:1.6cm;"><td rowspan="2" class="vert"><strong>監造單位</strong></td><td rowspan="2" class="vert">${supervisionUnit}</td><td>提報次數：第 ${submissionCount} 次<br/>提報日期：${rocCompact}</td><td style="text-align:center;"><strong>簽章欄</strong></td></tr>
+      <tr style="height:5.5cm;"><td style="text-align:center;vertical-align:bottom;">${approval?.company_stamp_hint || "【蓋公司章】"}</td><td style="vertical-align:top;font-size:9.5pt;">${approval?.supervisor_sign_hint || "【技師、監造主管均應簽章並簽署日期】"}</td></tr>
+      <tr style="height:1cm;"><td rowspan="4" class="vert"><strong>核定機關</strong></td><td rowspan="4" class="vert">${approvalAgency}</td><td style="text-align:center;"><strong>審查意見</strong></td><td style="text-align:center;"><strong>簽章欄</strong></td></tr>
+      <tr style="height:4.5cm;"><td style="vertical-align:top;white-space:pre-wrap;">${approval?.review_opinion || ""}</td><td rowspan="3" style="vertical-align:top;font-size:9.5pt;">${approval?.agency_sign_hint || "【承辦人及課室主管均應簽章並簽署日期】"}</td></tr>
+      <tr style="height:1cm;"><td style="text-align:center;"><strong>審查結果</strong></td></tr>
+      <tr style="height:4cm;"><td>${resubmitBox}依修正意見重新提報<br/>（限定提報日期：${approval?.resubmit_deadline || "　　　　　"}）<br/>${approvedBox}同意核定<br/>核定日期：${approval?.approval_date || ""}<br/>核定文號：${approval?.approval_doc_no || ""}</td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:10.5pt;">${approval?.footer_note || "【監造計畫書經主辦機關核定後，應函覆監造單位，俾利據以辦理監造工作】"}</p>
+</section>
 <h1>${ov?.project_name || ""} — 監造計畫書（第 ${draft.version_no} 版・${draft.status}）</h1>
 <p><strong>主辦機關：</strong>${ov?.owner_agency || ""} ｜ <strong>地點：</strong>${ov?.project_location || ""} ｜ <strong>預算級距：</strong>${re?.budget_tier_label || ""}</p>
 <p><strong>權責分工表：</strong>${re?.responsibility_matrix.title || ""}</p>

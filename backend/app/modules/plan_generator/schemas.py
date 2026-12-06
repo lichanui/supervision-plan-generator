@@ -380,6 +380,63 @@ class StaffRoleDuty(BaseModel):
     responsibilities: str = Field(..., min_length=4)
 
 
+class CoverPageConfig(BaseModel):
+    """Cover page settings modeled after standard public works supervision plan cover."""
+
+    document_title: str = Field(default="監造計畫", min_length=1, description="封面主標題（如：監造計畫、監造計畫書）")
+    subtitle: str = Field(default="", description="選填副標題或版次標註（留空則採簡潔公文封面格式）")
+    owner_agency_label: str = Field(default="主辦機關", min_length=1, description="主辦機關欄位名稱")
+    unit_display_mode: str = Field(
+        default="combined",
+        description="單位顯示模式：combined（設計/監造單位合併列）或 separate（設計單位、監造單位分列）",
+    )
+    design_supervision_label: str = Field(default="設計/監造單位", min_length=1, description="合併顯示時之標籤")
+    roc_date_text: str = Field(
+        default="",
+        description="封面底部民國年月（例：中華民國115年7月；留空則由提報日期自動換算）",
+    )
+
+
+class ApprovalSheetConfig(BaseModel):
+    """Supervision Plan Approval / Sign-off Sheet (監造計畫送審核章表) settings."""
+
+    sheet_title: str = Field(default="監造計畫送審核章表", min_length=1, description="核章表標題")
+    submission_count: int | None = Field(
+        default=None,
+        ge=1,
+        description="提報次數（第 N 次；留空則自動同步版次 version_no）",
+    )
+    submission_date_roc: str = Field(
+        default="",
+        description="提報日期民國格式（例：1150721；留空則由提報日期自動換算）",
+    )
+    company_stamp_hint: str = Field(default="【蓋公司章】", description="監造單位蓋章欄提示文字")
+    supervisor_sign_hint: str = Field(
+        default="【技師、監造主管均應簽章並簽署日期】",
+        description="監造單位簽章欄提示文字",
+    )
+    approval_agency: str = Field(
+        default="",
+        description="核定機關名稱（留空則自動帶入工程主辦機關）",
+    )
+    review_opinion: str = Field(default="", description="審查意見預填內容（留空供核定機關填寫）")
+    agency_sign_hint: str = Field(
+        default="【承辦人及課室主管均應簽章並簽署日期】",
+        description="核定機關簽章欄提示文字",
+    )
+    review_result: str = Field(
+        default="pending",
+        description="審查結果勾選狀態：pending（待審查空白）、resubmit（依修正意見重新提報）、approved（同意核定）",
+    )
+    resubmit_deadline: str = Field(default="", description="限定提報日期")
+    approval_date: str = Field(default="", description="核定日期")
+    approval_doc_no: str = Field(default="", description="核定文號")
+    footer_note: str = Field(
+        default="【監造計畫書經主辦機關核定後，應函覆監造單位，俾利據以辦理監造工作】",
+        description="核章表底部附註",
+    )
+
+
 class PlanRenderPayload(BaseModel):
     """Full structured payload passed to doc_renderer.py."""
 
@@ -387,6 +444,8 @@ class PlanRenderPayload(BaseModel):
     status: DraftStatus = DraftStatus.DRAFT
     submission_date: str = ""
     overview: ProjectOverview
+    cover_config: CoverPageConfig = Field(default_factory=CoverPageConfig)
+    approval_sheet: ApprovalSheetConfig = Field(default_factory=ApprovalSheetConfig)
     boq_items: list[BoqItemInput] = Field(default_factory=list)
     staff_duties: list[StaffRoleDuty] = Field(default_factory=list)
     review_comments: list[ReviewCommentItem] = Field(default_factory=list)
@@ -399,6 +458,8 @@ class PlanDraftCreateRequest(BaseModel):
     config_id: int
     version_no: int = Field(default=1, ge=1)
     submission_date: str = ""
+    cover_config: CoverPageConfig = Field(default_factory=CoverPageConfig)
+    approval_sheet: ApprovalSheetConfig = Field(default_factory=ApprovalSheetConfig)
     boq_items: list[BoqItemInput] = Field(default_factory=list)
     staff_duties: list[StaffRoleDuty] = Field(default_factory=list)
     review_comments: list[ReviewCommentItem] = Field(default_factory=list)

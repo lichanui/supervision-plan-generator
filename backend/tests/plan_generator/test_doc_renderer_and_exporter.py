@@ -353,3 +353,90 @@ def test_draft_create_export_and_download_api(
         json={"status": "已核定", "review_comments": []},
     )
     assert bad_approve.status_code == 400
+
+
+def test_cover_approval_sheet_and_dfkai_font_enforcement(
+    seeded_db: Session, tmp_path: Path
+) -> None:
+    import xml.etree.ElementTree as ET
+    from app.modules.plan_generator.schemas import ApprovalSheetConfig, CoverPageConfig
+
+    boq_items = _sample_boq_items(include_mep=False)
+    matched = BoqMatcher.from_session(seeded_db).match_items(boq_items)
+    rules = evaluate_plan_rules(
+        RuleEngineInput(
+            budget_amount=Decimal("28000000"),
+            project_type=ProjectType.PUBLIC_BUILDING,
+            has_pcm=False,
+            has_mep_equipment=False,
+        )
+    )
+    payload = PlanRenderPayload(
+        version_no=1,
+        status=DraftStatus.DRAFT,
+        submission_date="2026-07-21",
+        overview=ProjectOverview(
+            project_name="中興嶺通信專業訓練場改善工程",
+            owner_agency="陸軍第十軍團七四通資群",
+            project_location="臺中市新社區東山路二段170號旁",
+            contract_amount=Decimal("28000000"),
+            contract_duration="90日曆天",
+            design_unit="宏利工程顧問有限公司",
+            supervision_unit="宏利工程顧問有限公司",
+            contractor_name="示範營造有限公司",
+        ),
+        cover_config=CoverPageConfig(
+            document_title="監造計畫",
+            owner_agency_label="主辦機關",
+            unit_display_mode="combined",
+            design_supervision_label="設計/監造單位",
+            roc_date_text="中華民國115年7月",
+        ),
+        approval_sheet=ApprovalSheetConfig(
+            sheet_title="監造計畫送審核章表",
+            submission_count=1,
+            submission_date_roc="1150721",
+            review_result="approved",
+            approval_date="115年08月01日",
+            approval_doc_no="陸通資字第1150001234號",
+        ),
+        boq_items=boq_items,
+        material_specs=matched.material_specs,
+        construction_specs=matched.construction_specs,
+    )
+
+    docx_path = render_supervision_plan_docx(payload, rules, tmp_path / "kai_plan.docx")
+    assert docx_path.exists()
+
+    # Inspect raw DOCX XML for cover, approval sheet, vertical text, and 100% 標楷體 font
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(docx_path) as zf:
+        doc_xml = zf.read("word/document.xml").decode("utf-8")
+        assert "中興嶺通信專業訓練場改善工程" in doc_xml
+        assert "主辦機關：陸軍第十軍團七四通資群" in doc_xml
+        assert "設計/監造單位：宏利工程顧問有限公司" in doc_xml
+        assert "中華民國115年7月" in doc_xml
+        assert "監造計畫送審核章表" in doc_xml
+        assert "提報次數：第 1 次" in doc_xml
+        assert "提報日期：1150721" in doc_xml
+        assert "【蓋公司章】" in doc_xml
+        assert "☑同意核定" in doc_xml
+        assert "陸通資字第1150001234號" in doc_xml
+        assert 'w:val="tbRlV"' in doc_xml
+
+        # Verify EVERY rFonts across document, headers, and footers uses 標楷體 (no Noto Sans)
+        xml_targets = [
+            name
+            for name in zf.namelist()
+            if name in ("word/document.xml",)
+            or name.startswith("word/header")
+            or name.startswith("word/footer")
+        ]
+        for xml_name in xml_targets:
+            root = ET.fromstring(zf.read(xml_name))
+            for rFonts in root.iter(W + "rFonts"):
+                for attr in ("ascii", "hAnsi", "eastAsia", "cs"):
+                    val = rFonts.attrib.get(W + attr)
+                    if val is not None:
+                        assert val == "標楷體", f"Unexpected font {val!r} in {xml_name} ({attr})"
+

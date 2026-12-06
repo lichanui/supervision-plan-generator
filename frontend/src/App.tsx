@@ -10,11 +10,14 @@ import {
 } from "lucide-react";
 import { planApi } from "./api/planApi";
 import { Step1Config } from "./components/Step1Config";
+import { Step2CoverApproval } from "./components/Step2CoverApproval";
 import { Step2BoqMatch } from "./components/Step2BoqMatch";
 import { Step3Standards } from "./components/Step3Standards";
 import { Step4QaCheck } from "./components/Step4QaCheck";
 import { Step5ExportRevision } from "./components/Step5ExportRevision";
 import {
+  DEFAULT_APPROVAL_SHEET,
+  DEFAULT_COVER_CONFIG,
   DEFAULT_REVIEW_COMMENTS,
   DEFAULT_STAFF_DUTIES,
   SAMPLE_BOQ_ITEMS,
@@ -22,8 +25,10 @@ import {
   SAMPLE_RULE_INPUT,
 } from "./data/sampleProject";
 import type {
+  ApprovalSheetConfig,
   BoqItemInput,
   BoqMatchSummary,
+  CoverPageConfig,
   DraftStatus,
   PlanDraftRead,
   PlanExportResponse,
@@ -44,10 +49,11 @@ import type {
 
 const STEPS = [
   { id: 1, title: "基本設定與法規", subtitle: "四維規則・第1章概要" },
-  { id: 2, title: "PCCES 工項比對", subtitle: "雙重比對・機電偵測" },
-  { id: 3, title: "標準與停留點微調", subtitle: "表7.2/7.3 同源編輯" },
-  { id: 4, title: "QA 防呆檢核", subtitle: "紅黃燈五大禁忌掃描" },
-  { id: 5, title: "修訂匯出與核定", subtitle: "三格式・回寫三大總表" },
+  { id: 2, title: "封面與核章表", subtitle: "標楷體封面・送審核章表" },
+  { id: 3, title: "PCCES 工項比對", subtitle: "雙重比對・機電偵測" },
+  { id: 4, title: "標準與停留點微調", subtitle: "表7.2/7.3 同源編輯" },
+  { id: 5, title: "QA 防呆檢核", subtitle: "紅黃燈五大禁忌掃描" },
+  { id: 6, title: "修訂匯出與核定", subtitle: "標楷體三格式・回寫總表" },
 ];
 
 const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
@@ -67,6 +73,9 @@ export default function App() {
   // Core Wizard State
   const [ruleInput, setRuleInput] = useState<RuleEngineInput>(SAMPLE_RULE_INPUT);
   const [overview, setOverview] = useState<ProjectOverview>(SAMPLE_OVERVIEW);
+  const [coverConfig, setCoverConfig] = useState<CoverPageConfig>(DEFAULT_COVER_CONFIG);
+  const [approvalSheet, setApprovalSheet] =
+    useState<ApprovalSheetConfig>(DEFAULT_APPROVAL_SHEET);
   const [ruleResult, setRuleResult] = useState<RuleEvaluationResult | null>(null);
   const [ruleLoading, setRuleLoading] = useState(false);
 
@@ -178,6 +187,8 @@ export default function App() {
     status: "草稿",
     submission_date: submissionDate,
     overview,
+    cover_config: coverConfig,
+    approval_sheet: approvalSheet,
     boq_items: boqItems,
     staff_duties: staffDuties,
     review_comments: reviewComments,
@@ -228,6 +239,8 @@ export default function App() {
         config_id: cfg.id,
         version_no: versionNo,
         submission_date: submissionDate,
+        cover_config: coverConfig,
+        approval_sheet: approvalSheet,
         boq_items: boqItems,
         staff_duties: staffDuties,
         review_comments: reviewComments,
@@ -293,6 +306,8 @@ export default function App() {
   const resetToSample = () => {
     setRuleInput(SAMPLE_RULE_INPUT);
     setOverview(SAMPLE_OVERVIEW);
+    setCoverConfig(DEFAULT_COVER_CONFIG);
+    setApprovalSheet(DEFAULT_APPROVAL_SHEET);
     setBoqItems(SAMPLE_BOQ_ITEMS);
     setStaffDuties(DEFAULT_STAFF_DUTIES);
     setReviewComments(DEFAULT_REVIEW_COMMENTS);
@@ -367,13 +382,13 @@ export default function App() {
         </div>
       </header>
 
-      {/* 5-Step Wizard Stepper */}
+      {/* 6-Step Wizard Stepper */}
       <nav
-        aria-label="監造計畫書五步驟編撰流程"
+        aria-label="監造計畫書六步驟編撰流程"
         className="bg-white border-b border-slate-200"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
-          <ol className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {STEPS.map((s) => {
               const active = step === s.id;
               const completed = step > s.id;
@@ -448,6 +463,20 @@ export default function App() {
             )}
 
             {step === 2 && (
+              <Step2CoverApproval
+                canEdit={canEdit}
+                overview={overview}
+                versionNo={versionNo}
+                submissionDate={submissionDate}
+                coverConfig={coverConfig}
+                approvalSheet={approvalSheet}
+                onChangeOverview={setOverview}
+                onChangeCoverConfig={setCoverConfig}
+                onChangeApprovalSheet={setApprovalSheet}
+              />
+            )}
+
+            {step === 3 && (
               <Step2BoqMatch
                 role={role}
                 canEdit={canEdit}
@@ -467,7 +496,7 @@ export default function App() {
               />
             )}
 
-            {step === 3 && (
+            {step === 4 && (
               <Step3Standards
                 canEdit={canEdit}
                 enableChapter6={Boolean(ruleResult?.enable_chapter_6)}
@@ -481,7 +510,7 @@ export default function App() {
               />
             )}
 
-            {step === 4 && (
+            {step === 5 && (
               <Step4QaCheck
                 canEdit={canEdit}
                 qaResult={qaResult}
@@ -493,7 +522,7 @@ export default function App() {
               />
             )}
 
-            {step === 5 && (
+            {step === 6 && (
               <Step5ExportRevision
                 role={role}
                 canEdit={canEdit}
@@ -532,12 +561,12 @@ export default function App() {
             <ChevronLeft className="w-4 h-4" /> 上一步
           </button>
           <span className="text-xs text-slate-500">
-            步驟 {step} ／ 5 — {STEPS[step - 1].title}
+            步驟 {step} ／ {STEPS.length} — {STEPS[step - 1].title}
           </span>
           <button
             type="button"
-            disabled={step === 5}
-            onClick={() => setStep((s) => Math.min(5, s + 1))}
+            disabled={step === STEPS.length}
+            onClick={() => setStep((s) => Math.min(STEPS.length, s + 1))}
             className="eng-btn-primary"
           >
             下一步 <ChevronRight className="w-4 h-4" />

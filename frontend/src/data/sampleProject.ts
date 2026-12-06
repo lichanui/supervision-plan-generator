@@ -1,5 +1,7 @@
 import type {
+  ApprovalSheetConfig,
   BoqItemInput,
+  CoverPageConfig,
   ProjectOverview,
   ReviewCommentItem,
   RuleEngineInput,
@@ -167,3 +169,45 @@ export const DEFAULT_REVIEW_COMMENTS: ReviewCommentItem[] = [
     note: "第 1 版",
   },
 ];
+
+export function formatRocYearMonth(isoDate: string): string {
+  const m = /^(\d{4})-(\d{1,2})/.exec((isoDate || "").trim());
+  const d = m ? { y: Number(m[1]), mo: Number(m[2]) } : { y: new Date().getFullYear(), mo: new Date().getMonth() + 1 };
+  return `中華民國${d.y - 1911}年${d.mo}月`;
+}
+
+export function formatRocCompactDate(isoDate: string): string {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec((isoDate || "").trim());
+  if (m) {
+    const rocY = Number(m[1]) - 1911;
+    return `${rocY}${String(Number(m[2])).padStart(2, "0")}${String(Number(m[3])).padStart(2, "0")}`;
+  }
+  const now = new Date();
+  return `${now.getFullYear() - 1911}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+}
+
+export const DEFAULT_COVER_CONFIG: CoverPageConfig = {
+  document_title: "監造計畫",
+  subtitle: "",
+  owner_agency_label: "主辦機關",
+  unit_display_mode: "combined",
+  design_supervision_label: "設計/監造單位",
+  roc_date_text: "",
+};
+
+export const DEFAULT_APPROVAL_SHEET: ApprovalSheetConfig = {
+  sheet_title: "監造計畫送審核章表",
+  submission_count: null,
+  submission_date_roc: "",
+  company_stamp_hint: "【蓋公司章】",
+  supervisor_sign_hint: "【技師、監造主管均應簽章並簽署日期】",
+  approval_agency: "",
+  review_opinion: "",
+  agency_sign_hint: "【承辦人及課室主管均應簽章並簽署日期】",
+  review_result: "pending",
+  resubmit_deadline: "",
+  approval_date: "",
+  approval_doc_no: "",
+  footer_note: "【監造計畫書經主辦機關核定後，應函覆監造單位，俾利據以辦理監造工作】",
+};
+

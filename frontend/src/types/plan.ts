@@ -196,11 +196,38 @@ export interface ReviewCommentItem {
   note: string;
 }
 
+export interface CoverPageConfig {
+  document_title: string;
+  subtitle: string;
+  owner_agency_label: string;
+  unit_display_mode: "combined" | "separate";
+  design_supervision_label: string;
+  roc_date_text: string;
+}
+
+export interface ApprovalSheetConfig {
+  sheet_title: string;
+  submission_count: number | null;
+  submission_date_roc: string;
+  company_stamp_hint: string;
+  supervisor_sign_hint: string;
+  approval_agency: string;
+  review_opinion: string;
+  agency_sign_hint: string;
+  review_result: "pending" | "resubmit" | "approved";
+  resubmit_deadline: string;
+  approval_date: string;
+  approval_doc_no: string;
+  footer_note: string;
+}
+
 export interface PlanRenderPayload {
   version_no: number;
   status: DraftStatus;
   submission_date: string;
   overview: ProjectOverview;
+  cover_config?: CoverPageConfig;
+  approval_sheet?: ApprovalSheetConfig;
   boq_items: BoqItemInput[];
   staff_duties: StaffRoleDuty[];
   review_comments: ReviewCommentItem[];

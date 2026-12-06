@@ -324,7 +324,7 @@ export function Step2BoqMatch({
           {matchSummary.unmatched_items.length > 0 && (
             <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 space-y-3">
               <div className="text-xs font-bold text-amber-900">
-                發現 {matchSummary.unmatched_items.length} 項標準庫未收錄之特殊工項（可透過 M4 受約束 AI 草擬或於步驟 3 手動新增）
+                發現 {matchSummary.unmatched_items.length} 項標準庫未收錄之特殊工項（可透過 M4 受約束 AI 草擬或於步驟 4 手動新增）
               </div>
               <div className="space-y-2">
                 {matchSummary.unmatched_items.map((u) => (

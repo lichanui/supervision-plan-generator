@@ -227,6 +227,8 @@ def create_plan_draft(
         status=DraftStatus.DRAFT,
         submission_date=payload.submission_date,
         overview=ProjectOverview.model_validate(config.overview_json),
+        cover_config=payload.cover_config,
+        approval_sheet=payload.approval_sheet,
         boq_items=payload.boq_items,
         staff_duties=payload.staff_duties,
         review_comments=payload.review_comments,

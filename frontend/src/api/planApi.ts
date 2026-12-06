@@ -1,6 +1,8 @@
 import type {
+  ApprovalSheetConfig,
   BoqItemInput,
   BoqMatchSummary,
+  CoverPageConfig,
   DraftStatus,
   ExtChaptersConfig,
   LlmDraftConstructionResponse,
@@ -247,6 +249,8 @@ export const planApi = {
       config_id: number;
       version_no: number;
       submission_date: string;
+      cover_config?: CoverPageConfig;
+      approval_sheet?: ApprovalSheetConfig;
       boq_items: BoqItemInput[];
       staff_duties: StaffRoleDuty[];
       review_comments: ReviewCommentItem[];
@@ -265,6 +269,8 @@ export const planApi = {
         status: "草稿",
         submission_date: payload.submission_date,
         overview: cachedOverviewForOffline,
+        cover_config: payload.cover_config,
+        approval_sheet: payload.approval_sheet,
         boq_items: payload.boq_items,
         staff_duties: payload.staff_duties,
         review_comments: payload.review_comments,

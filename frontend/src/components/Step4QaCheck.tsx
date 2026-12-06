@@ -22,8 +22,11 @@ function targetStepForFinding(f: QaFinding): number {
   if (f.field_path.startsWith("overview.") || f.field_path.startsWith("config.")) {
     return 1;
   }
-  if (f.field_path.startsWith("boq_items")) {
+  if (f.field_path.startsWith("cover_config.") || f.field_path.startsWith("approval_sheet.")) {
     return 2;
+  }
+  if (f.field_path.startsWith("boq_items")) {
+    return 3;
   }
   if (
     f.field_path.startsWith("construction_specs") ||
@@ -31,12 +34,12 @@ function targetStepForFinding(f: QaFinding): number {
     f.field_path.startsWith("mep_test_specs") ||
     f.field_path.startsWith("staff_duties")
   ) {
-    return 3;
+    return 4;
   }
   if (f.field_path.startsWith("review_comments")) {
-    return 5;
+    return 6;
   }
-  return 3;
+  return 4;
 }
 
 export function Step4QaCheck({
@@ -189,7 +192,7 @@ export function Step4QaCheck({
 
             {filteredFindings.length === 0 ? (
               <div className="p-6 text-center rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium">
-                恭喜！目前篩選範圍內無任何防呆違規項目，可直接進入步驟 5 匯出三格式文件。
+                恭喜！目前篩選範圍內無任何防呆違規項目，可直接進入步驟 6 匯出標楷體三格式文件。
               </div>
             ) : (
               <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden">

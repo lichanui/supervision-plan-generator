@@ -483,7 +483,7 @@ export function Step3Standards({
               <ShieldAlert className="w-4 h-4 shrink-0 text-amber-700" />
               <span>
                 <strong>第 2 章職掌禁令：</strong>
-                本表僅允許填寫「職稱」（如監造主任、現場監造人員），若誤填個人姓名將於步驟 4 觸發紅燈 Error 阻擋定版。
+                本表僅允許填寫「職稱」（如監造主任、現場監造人員），若誤填個人姓名將於步驟 5 觸發紅燈 Error 阻擋定版。
               </span>
             </div>
             <button

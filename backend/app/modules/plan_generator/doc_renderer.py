@@ -48,10 +48,12 @@ from app.modules.plan_generator.template_builder import (
     DEFAULT_MASTER_TEMPLATE_PATH,
     LIGHT_BG_HEX,
     NAVY_HEX,
+    apply_rfonts_element,
     build_master_template,
     configure_table_borders,
     set_cell_margins,
     set_cell_shading,
+    set_doc_default_font,
     set_row_cant_split,
     set_row_repeat_header,
     set_run_font,
@@ -97,11 +99,13 @@ def _add_page_number_field(paragraph, field_name: str) -> None:
     run_instr._r.append(instr)
 
     run_sep = paragraph.add_run()
+    set_run_font(run_sep, size_pt=9, color=RGBColor(0x59, 0x59, 0x59))
     fld_sep = OxmlElement("w:fldChar")
     fld_sep.set(qn("w:fldCharType"), "separate")
     run_sep._r.append(fld_sep)
 
     run_end = paragraph.add_run()
+    set_run_font(run_end, size_pt=9, color=RGBColor(0x59, 0x59, 0x59))
     fld_end = OxmlElement("w:fldChar")
     fld_end.set(qn("w:fldCharType"), "end")
     run_end._r.append(fld_end)
@@ -906,6 +910,58 @@ def _render_ch11_ext(doc: Document, partials: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _parse_submission_date(sub_date: str) -> date:
+    text = (sub_date or "").strip()
+    if text:
+        try:
+            return date.fromisoformat(text[:10])
+        except ValueError:
+            pass
+    return date.today()
+
+
+def _format_roc_year_month(sub_date: str) -> str:
+    d = _parse_submission_date(sub_date)
+    return f"中華民國{d.year - 1911}年{d.month}月"
+
+
+def _format_roc_compact(sub_date: str) -> str:
+    d = _parse_submission_date(sub_date)
+    return f"{d.year - 1911}{d.month:02d}{d.day:02d}"
+
+
+def _enforce_document_font(doc: Document, font_name: str = CJK_FONT) -> None:
+    """Guarantee every style, paragraph, table cell, header, and footer run uses font_name."""
+    set_doc_default_font(doc, font_name)
+
+    def _fix_paragraphs(paragraphs) -> None:
+        for p in paragraphs:
+            pPr = p._p.find(qn("w:pPr"))
+            if pPr is not None:
+                p_rPr = pPr.find(qn("w:rPr"))
+                if p_rPr is not None:
+                    apply_rfonts_element(p_rPr, font_name)
+            for run in p.runs:
+                run.font.name = font_name
+                apply_rfonts_element(run._r.get_or_add_rPr(), font_name)
+
+    def _fix_tables(tables) -> None:
+        for tbl in tables:
+            for row in tbl.rows:
+                for cell in row.cells:
+                    _fix_paragraphs(cell.paragraphs)
+                    if cell.tables:
+                        _fix_tables(cell.tables)
+
+    _fix_paragraphs(doc.paragraphs)
+    _fix_tables(doc.tables)
+    for sec in doc.sections:
+        for hf in (sec.header, sec.footer, sec.first_page_header, sec.first_page_footer):
+            if hf is not None:
+                _fix_paragraphs(hf.paragraphs)
+                _fix_tables(hf.tables)
+
+
 def render_supervision_plan_docx(
     payload: PlanRenderPayload,
     rules: RuleEvaluationResult,
@@ -920,7 +976,31 @@ def render_supervision_plan_docx(
 
     partials = _load_partials()
     ov = payload.overview
+    cover = payload.cover_config
+    approval = payload.approval_sheet
     sub_date = payload.submission_date or date.today().strftime("%Y-%m-%d")
+
+    # Cover lines (aligned with standard public works supervision plan cover)
+    cover_owner_line = f"{cover.owner_agency_label}：{ov.owner_agency}"
+    if cover.unit_display_mode == "separate":
+        cover_unit_line_1 = f"設計單位：{ov.design_unit}"
+        cover_unit_line_2 = f"監造單位：{ov.supervision_unit}"
+    else:
+        combined_unit = (
+            ov.supervision_unit
+            if ov.design_unit.strip() == ov.supervision_unit.strip()
+            else f"{ov.design_unit} ／ {ov.supervision_unit}"
+        )
+        cover_unit_line_1 = f"{cover.design_supervision_label}：{combined_unit}"
+        cover_unit_line_2 = ""
+    cover_roc_date = cover.roc_date_text.strip() or _format_roc_year_month(sub_date)
+
+    # Approval Sign-off Sheet fields (監造計畫送審核章表)
+    submission_count = approval.submission_count or payload.version_no
+    submission_date_roc = approval.submission_date_roc.strip() or _format_roc_compact(sub_date)
+    approval_agency = approval.approval_agency.strip() or ov.owner_agency
+    result_resubmit_box = "☑" if approval.review_result == "resubmit" else "□"
+    result_approved_box = "☑" if approval.review_result == "approved" else "□"
 
     enabled_chapters_ctx = [
         {
@@ -966,6 +1046,29 @@ def render_supervision_plan_docx(
             "contractor_name": ov.contractor_name,
             "submission_date": sub_date,
             "responsibility_matrix_title": rules.responsibility_matrix.title,
+            # Cover fields
+            "cover_document_title": cover.document_title,
+            "cover_subtitle": cover.subtitle.strip(),
+            "cover_owner_line": cover_owner_line,
+            "cover_unit_line_1": cover_unit_line_1,
+            "cover_unit_line_2": cover_unit_line_2,
+            "cover_roc_date": cover_roc_date,
+            # Approval sign-off sheet fields
+            "approval_sheet_title": approval.sheet_title,
+            "submission_count": submission_count,
+            "submission_date_roc": submission_date_roc,
+            "company_stamp_hint": approval.company_stamp_hint,
+            "supervisor_sign_hint": approval.supervisor_sign_hint,
+            "approval_agency": approval_agency,
+            "review_opinion": approval.review_opinion,
+            "agency_sign_hint": approval.agency_sign_hint,
+            "result_resubmit_box": result_resubmit_box,
+            "result_approved_box": result_approved_box,
+            "resubmit_deadline": approval.resubmit_deadline or "　　　　　",
+            "approval_date": approval.approval_date,
+            "approval_doc_no": approval.approval_doc_no,
+            "approval_footer_note": approval.footer_note,
+            # Revisions & TOC
             "review_comments": review_comments_ctx,
             "enabled_chapters": enabled_chapters_ctx,
         }
@@ -1028,6 +1131,9 @@ def render_supervision_plan_docx(
                     _render_ch10_ext(doc, partials)
                 elif ch_no == 11:
                     _render_ch11_ext(doc, partials)
+
+        # Enforce 標楷體 across every style, paragraph, table, header, and footer in the document
+        _enforce_document_font(doc, CJK_FONT)
 
         out = Path(output_docx_path)
         out.parent.mkdir(parents=True, exist_ok=True)

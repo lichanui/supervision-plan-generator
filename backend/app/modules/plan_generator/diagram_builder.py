@@ -6,7 +6,7 @@ from pathlib import Path
 
 from graphviz import Digraph
 
-CJK_FONT = "Noto Sans CJK TC"
+CJK_FONT = "標楷體"
 
 
 def _create_graph(name: str, rankdir: str = "TB", dpi: int = 300) -> Digraph:
